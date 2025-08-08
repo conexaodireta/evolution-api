@@ -1514,25 +1514,41 @@ export class BusinessStartupService extends ChannelStartupService {
     const message: any = {};
 
     const vcard = (contact: ContactMessage) => {
-      let result = 'BEGIN:VCARD\n' + 'VERSION:3.0\n' + `N:${contact.fullName}\n` + `FN:${contact.fullName}\n`;
+      // Sanitize and escape vCard fields to prevent corruption
+      const sanitizeVCardField = (field: string): string => {
+        if (!field) return '';
+        // Remove line breaks and special characters that could corrupt the vCard
+        return field.replace(/[\r\n\f]/g, ' ').replace(/[:;,\\]/g, '\\$&').trim();
+      };
 
-      if (contact.organization) {
-        result += `ORG:${contact.organization};\n`;
+      const sanitizedFullName = sanitizeVCardField(contact.fullName);
+      const sanitizedOrganization = contact.organization ? sanitizeVCardField(contact.organization) : '';
+      const sanitizedEmail = contact.email ? sanitizeVCardField(contact.email) : '';
+      const sanitizedUrl = contact.url ? sanitizeVCardField(contact.url) : '';
+      const sanitizedPhoneNumber = sanitizeVCardField(contact.phoneNumber);
+
+      let result = 'BEGIN:VCARD\n' + 'VERSION:3.0\n' + `N:${sanitizedFullName}\n` + `FN:${sanitizedFullName}\n`;
+
+      if (sanitizedOrganization) {
+        result += `ORG:${sanitizedOrganization};\n`;
       }
 
-      if (contact.email) {
-        result += `EMAIL:${contact.email}\n`;
+      if (sanitizedEmail) {
+        result += `EMAIL:${sanitizedEmail}\n`;
       }
 
-      if (contact.url) {
-        result += `URL:${contact.url}\n`;
+      if (sanitizedUrl) {
+        result += `URL:${sanitizedUrl}\n`;
       }
 
       if (!contact.wuid) {
-        contact.wuid = createJid(contact.phoneNumber);
+        contact.wuid = createJid(sanitizedPhoneNumber);
       }
 
-      result += `item1.TEL;waid=${contact.wuid}:${contact.phoneNumber}\n` + 'item1.X-ABLabel:Celular\n' + 'END:VCARD';
+      // Ensure wuid is properly formatted and sanitized
+      const sanitizedWuid = contact.wuid ? sanitizeVCardField(contact.wuid) : '';
+
+      result += `item1.TEL;waid=${sanitizedWuid}:${sanitizedPhoneNumber}\n` + 'item1.X-ABLabel:Celular\n' + 'END:VCARD';
 
       return result;
     };
